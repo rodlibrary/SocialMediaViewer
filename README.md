@@ -1,6 +1,6 @@
 # Social Media Viewer
 
-A working prototype of a Blacklight-style discovery interface for archived social media (Instagram, Facebook, Twitter/X and YouTube) held in archival collections.
+A working prototype, styled with University of Northern Iowa / Rod Library branding (Panther Purple and Goldenrod, Proxima Nova with an Arial fallback, Bookmania with a Georgia fallback), of a Blacklight-style discovery interface for archived social media (Instagram, Facebook, Twitter/X and YouTube) held in archival collections.
 
 > **Sample data only.** The university, collections, accounts and posts in this prototype are fictional.
 
