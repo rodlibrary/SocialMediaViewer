@@ -22,6 +22,19 @@ It also works as-is on GitHub Pages (Settings → Pages → deploy from the `mai
 - **Analytics** – posts per year by platform, top hashtags, accounts and mentions, all computed from the current result set. Clicking any bar filters the search.
 - **Data model** – how each platform's export fields map to Solr fields, an excerpt of the `CatalogController` configuration, and the proposed ingest path.
 
+## Accessibility
+
+The page targets **WCAG 2.1 AA** and was checked with axe-core (no violations in light or dark mode, on every view), keyboard-only walkthroughs, and reflow at 320px width. In summary:
+
+- Text, badges and labels on platform-colored tiles meet 4.5:1 contrast in both color schemes.
+- There is a skip link, landmarks (`header`, `nav`, `main`, `aside`), and one `h1` per view.
+- Every form control has a label. The year range shows an error message and sets `aria-invalid` on bad input.
+- Keyboard focus stays on the facet you toggled. When the focused control goes away, focus moves to the results heading. On a view change, focus moves to the new view's heading, and the page title updates.
+- Result counts, sorting and paging are announced through a polite live region.
+- Every chart has text equivalents: bar labels include their counts, and "posts per year" has a data table.
+
+Manual testing with a screen reader (NVDA, JAWS or VoiceOver) is still recommended before production.
+
 ## Moving to a production Blacklight app
 
 The prototype mirrors standard Blacklight conventions so it can be moved to Rails + Solr directly:
