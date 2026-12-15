@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Social media archive discovery</title>
+<meta name="claude:search" content="A working prototype of a Blacklight-style discovery catalog for archived social media posts from Instagram, Facebook, Twitter/X and YouTube. Users search, filter with facets such as platform, collection, account, year, hashtag and access level, open item records with full archival context, and view timeline and hashtag analytics for the current result set. Styled like a library catalog with a deep blue header band and white panels.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700&family=Red+Hat+Text:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#eef1f7,#070f26);--panel:light-dark(#fff,#0f1a3a);--ink:light-dark(#121a2e,#e8ecf7);--mute:light-dark(#566079,#9aa6c4);--line:light-dark(#d8deea,#22305a);--band:#0b1f4b;--acc:#e0115f;--accsoft:light-dark(#fde6ef,#3a0f24);--link:light-dark(#1a47b8,#8fb0ff);--ig:#c13584;--fb:#1877f2;--tw:#1d9bf0;--yt:#e62117}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;line-height:1.1;margin:0}
+a{color:var(--link)}button,input,select{font:inherit;font-size:16px}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}html{scroll-padding-top:72px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<style>
+header{background:var(--band);color:#fff}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px;padding-top:14px}
+.brand{font:700 15px "Red Hat Display",sans-serif;letter-spacing:.01em;flex:1 1 auto}
+.brand small{display:block;font:400 13px "Red Hat Text",sans-serif;opacity:.75}
+nav a{color:#fff;text-decoration:none;padding:10px 12px;border-radius:6px;display:inline-block;min-height:44px}
+nav a[aria-current=page]{background:rgba(255,255,255,.14);box-shadow:inset 0 -3px 0 var(--acc)}
+.hero{padding:22px 0 26px}
+.hero h1{font-size:clamp(30px,4.4vw,48px);font-weight:700;max-width:22ch}
+.hero p{margin:8px 0 18px;opacity:.82;max-width:62ch}
+.sbar{display:flex;flex-wrap:wrap;gap:8px;background:#fff;border-radius:10px;padding:6px}
+.sbar select{border:0;background:#eef1f7;color:#121a2e;border-radius:6px;padding:0 10px;min-height:44px}
+.sbar input{flex:1 1 220px;border:0;padding:0 12px;min-height:44px;color:#121a2e;background:#fff}
+.sbar button{background:var(--acc);color:#fff;border:0;border-radius:6px;padding:0 22px;min-height:44px;font-weight:700;cursor:pointer}
+.plats{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;font-size:14px}
+.plats button{background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:99px;padding:6px 14px;min-height:36px;cursor:pointer}
+.plats button[aria-pressed=true]{background:#fff;color:var(--band)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:1px}
+.sample{font-size:13px;opacity:.7;margin-top:10px}
+body.compact .hero h1,body.compact .hero>p{display:none}body.compact .hero{padding-top:14px}
+</style>
+<header>
+  <div class="wrap top">
+    <div class="brand">Riverbend University Archives<small>Social Media Collections Discovery</small></div>
+    <nav aria-label="Main">
+      <a href="#search" data-v="search">Search</a><a href="#analytics" data-v="analytics">Analytics</a><a href="#about" data-v="about">Data model</a>
+    </nav>
+  </div>
+  <div class="wrap hero">
+    <h1>Search archived posts across four platforms</h1>
+    <p>Instagram, Facebook, Twitter/X and YouTube captures from our archival collections, each linked to its finding aid, provenance and access terms.</p>
+    <form class="sbar" id="sform" role="search">
+      <label for="field" hidden>Search field</label>
+      <select id="field"><option value="all">All fields</option><option value="text">Post text</option><option value="account">Account</option><option value="tag">Hashtag</option><option value="coll">Collection</option></select>
+      <label for="q" hidden>Search</label>
+      <input id="q" type="search" placeholder="Try: climate strike, #rbuhounds, commencement" autocomplete="off">
+      <button type="submit">Search</button>
+    </form>
+    <div class="plats" id="plats"></div>
+    <div class="sample">Prototype with fictional sample records: the university, accounts and posts are invented.</div>
+  </div>
+</header>
+
+<style>
+main{padding:24px 0 48px}
+.grid{display:grid;grid-template-columns:280px minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px}
+aside .panel{padding:4px 0}
+.fhead{display:flex;justify-content:space-between;align-items:center;padding:12px 16px 4px}
+.fhead h2{font-size:17px}
+details.facet{border-top:1px solid var(--line)}
+details.facet:first-of-type{border-top:0}
+details.facet summary{cursor:pointer;padding:12px 16px;font-weight:700;font-size:15px;list-style-position:inside}
+.facet ul{list-style:none;margin:0;padding:0 16px 12px}
+.facet li button{display:flex;justify-content:space-between;gap:8px;width:100%;text-align:left;background:none;border:0;color:var(--link);padding:6px 4px;border-radius:4px;cursor:pointer;min-height:36px;font-size:15px}
+.facet li button:hover{background:var(--bg)}
+.facet li button.on{color:var(--ink);font-weight:700;background:var(--accsoft)}
+.facet li .n{color:var(--mute);font-variant-numeric:tabular-nums}
+.more{background:none;border:0;color:var(--link);padding:4px;cursor:pointer;font-size:14px;text-decoration:underline}
+.hist{display:flex;align-items:flex-end;gap:3px;height:80px;padding:0 16px}
+.hist button{flex:1;background:var(--band);border:0;border-radius:2px 2px 0 0;cursor:pointer;min-height:2px;padding:0}
+:root[data-theme=dark] .hist button{background:#5d7bd1}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .hist button{background:#5d7bd1}}
+.hist button.on{background:var(--acc)!important}
+.hlab{display:flex;justify-content:space-between;padding:4px 16px 0;font-size:13px;color:var(--mute)}
+.range{display:flex;gap:6px;align-items:center;padding:10px 16px 14px;font-size:14px}
+.range input{width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);min-height:40px}
+.range button{background:var(--band);color:#fff;border:0;border-radius:6px;padding:0 12px;min-height:40px;cursor:pointer}
+</style>
+<main class="wrap">
+<section id="v-search">
+<div class="grid">
+<aside aria-label="Limit your search">
+  <div class="panel">
+    <div class="fhead"><h2>Limit your search</h2></div>
+    <div id="facets"></div>
+  </div>
+</aside>
+
+<style>
+.constraints{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.chip{display:inline-flex;align-items:center;gap:6px;background:var(--panel);border:1px solid var(--line);border-radius:99px;padding:4px 6px 4px 12px;font-size:14px}
+.chip b{font-weight:500;color:var(--mute)}
+.chip button{background:var(--bg);border:0;border-radius:50%;width:28px;height:28px;cursor:pointer;color:var(--ink)}
+.startover{background:none;border:0;color:var(--link);text-decoration:underline;cursor:pointer;font-size:14px;min-height:36px}
+.rbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}
+.rbar h2{font-size:22px}
+.rbar .ctl{display:flex;gap:8px;flex-wrap:wrap}
+.rbar select{padding:0 10px;min-height:40px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);font-size:15px}
+.doc{display:grid;grid-template-columns:96px minmax(0,1fr);gap:16px;padding:18px;border-top:1px solid var(--line)}
+.doc:first-child{border-top:0}
+@media(max-width:520px){.doc{grid-template-columns:64px minmax(0,1fr);gap:12px;padding:14px}}
+.thumb{aspect-ratio:1;border-radius:8px;display:grid;place-items:center;color:#fff;position:relative;overflow:hidden}
+.thumb svg{width:40%;height:40%;opacity:.95}
+.thumb .pl{position:absolute;left:6px;bottom:5px;font-size:11px;font-weight:700;letter-spacing:.02em}
+.doc h3{font-size:18px;font-weight:700;margin-bottom:4px}
+.doc h3 a{text-decoration:none}.doc h3 a:hover{text-decoration:underline}
+.meta{font-size:14px;color:var(--mute);display:flex;flex-wrap:wrap;gap:4px 14px}
+.snip{margin:8px 0 6px;font-size:15px}
+.snip mark{background:var(--accsoft);color:inherit;padding:0 2px;border-radius:2px}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tag{font-size:13px;background:var(--bg);border:1px solid var(--line);color:var(--link);border-radius:4px;padding:2px 8px;cursor:pointer}
+.acc{font-size:12px;font-weight:700;border-radius:4px;padding:2px 8px;border:1px solid currentColor}
+.acc.open{color:#18794e}.acc.red{color:#a35200}.acc.rr{color:var(--acc)}
+.empty{padding:40px 20px;text-align:center;color:var(--mute)}
+.pager{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:16px}
+.pager button{min-width:44px;min-height:44px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:6px;cursor:pointer}
+.pager button[aria-current=page]{background:var(--band);color:#fff;border-color:var(--band)}
+.pager button:disabled{opacity:.4;cursor:default}
+</style>
+<div>
+  <div class="constraints" id="cons"></div>
+  <div class="rbar">
+    <h2 id="count">Results</h2>
+    <div class="ctl">
+      <label>Sort <select id="sort"><option value="rel">Relevance</option><option value="new">Date (newest)</option><option value="old">Date (oldest)</option><option value="eng">Engagement at capture</option></select></label>
+      <label>Show <select id="per"><option>10</option><option>20</option><option>50</option></select></label>
+    </div>
+  </div>
+  <div class="panel" id="results"></div>
+  <div class="pager" id="pager"></div>
+</div>
+</div>
+</section>
+
+<style>
+.back{background:none;border:0;color:var(--link);cursor:pointer;padding:8px 0;min-height:44px;font-size:15px}
+.show{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:860px){.show{grid-template-columns:minmax(0,1fr)}}
+.post{padding:22px}
+.phead{display:flex;gap:12px;align-items:center;margin-bottom:14px}
+.av{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;flex:none}
+.phead strong{display:block}.phead span{color:var(--mute);font-size:14px}
+.ptext{font-size:18px;line-height:1.5;margin:0 0 14px;white-space:pre-wrap}
+.media{border-radius:10px;aspect-ratio:16/9;max-height:300px;width:100%;display:grid;place-items:center;color:#fff;margin-bottom:14px;position:relative}
+.media svg{width:64px;height:64px}
+.media .cap{position:absolute;bottom:10px;left:12px;font-size:13px;opacity:.9}
+.eng{display:flex;flex-wrap:wrap;gap:6px 20px;font-size:14px;color:var(--mute);border-top:1px solid var(--line);padding-top:12px}
+.eng b{color:var(--ink);font-variant-numeric:tabular-nums}
+.comments{margin-top:16px}
+.comments h3{font-size:16px;margin-bottom:8px}
+.cm{padding:10px 12px;border-left:3px solid var(--line);margin-bottom:8px;font-size:15px;background:var(--bg);border-radius:0 6px 6px 0}
+.cm i{color:var(--mute);font-style:normal;font-size:13px;display:block}
+.ctx{padding:20px}
+.ctx h2{font-size:20px;margin-bottom:12px}
+dl.kv{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr);gap:8px 14px;margin:0 0 16px;font-size:15px}
+dl.kv dt{color:var(--mute)}dl.kv dd{margin:0;overflow-wrap:anywhere}
+.cite{background:var(--bg);border-radius:8px;padding:12px;font-size:14px;margin-bottom:10px}
+.btn{background:var(--band);color:#fff;border:0;border-radius:6px;padding:0 16px;min-height:44px;cursor:pointer;font-weight:500}
+.btn.ghost{background:none;color:var(--link);border:1px solid var(--line)}
+.notice{border-left:4px solid var(--acc);background:var(--accsoft);padding:10px 12px;border-radius:0 6px 6px 0;font-size:14px;margin-bottom:16px}
+.like h3{font-size:16px;margin:18px 0 8px}
+.like a{display:block;padding:6px 0;font-size:15px}
+</style>
+<section id="v-item" hidden></section>
+
+<style>
+.ahead{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;align-items:end;margin-bottom:18px}
+.ahead h2{font-size:clamp(24px,3vw,34px);max-width:30ch}
+.ahead p{margin:6px 0 0;color:var(--mute)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:12px;margin-bottom:20px}
+.kpi{padding:16px}
+.kpi b{display:block;font:700 34px/1 "Red Hat Display",sans-serif}
+.kpi span{color:var(--mute);font-size:14px}
+.agrid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:20px}
+@media(max-width:860px){.agrid{grid-template-columns:minmax(0,1fr)}}
+.card{padding:20px}
+.card h3{font-size:18px;margin-bottom:4px}
+.card .sub{color:var(--mute);font-size:14px;margin:0 0 14px}
+.stk{display:flex;align-items:flex-end;gap:6px;height:220px;border-bottom:1px solid var(--line)}
+.stk .col{flex:1;display:flex;flex-direction:column-reverse;height:100%;cursor:pointer;border-radius:3px 3px 0 0;overflow:hidden;background:none;border:0;padding:0;justify-content:flex-start}
+.stk .col span{display:block;width:100%}
+.stk .col:hover{opacity:.85}
+.xl{display:flex;gap:6px;font-size:12px;color:var(--mute);margin-top:4px}
+.xl span{flex:1;text-align:center}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:14px;margin-top:10px}
+.hb{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) 2.5em;gap:8px;align-items:center;font-size:14px;margin-bottom:6px}
+.hb button{background:none;border:0;color:var(--link);text-align:left;cursor:pointer;padding:4px 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+.hb i{display:block;height:14px;background:var(--band);border-radius:2px}
+:root[data-theme=dark] .hb i{background:#5d7bd1}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .hb i{background:#5d7bd1}}
+.hb i.a{background:var(--acc)!important}
+.hb em{font-style:normal;text-align:right;color:var(--mute);font-variant-numeric:tabular-nums}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mute);font-weight:500}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+</style>
+<section id="v-analytics" hidden></section>
+
+<style>
+.about{display:grid;gap:20px}
+.about .card p{max-width:75ch}
+.about code{background:var(--bg);padding:1px 5px;border-radius:4px;font-size:14px}
+pre{background:#0b1f4b;color:#e8ecf7;padding:16px;border-radius:8px;font-size:13px;line-height:1.5}
+.copyrow{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:14px 0 6px}
+</style>
+<section id="v-about" hidden>
+  <div class="ahead"><div><h2>How this prototype maps to Blacklight and Solr</h2><p>Every facet and field on screen is a Solr field you would define in <code>CatalogController</code>. Platform exports are normalized into one record per post at indexing time.</p></div></div>
+  <div class="about">
+    <div class="panel card">
+      <h3>Normalized post record: Solr fields</h3>
+      <p class="sub">Dynamic-field suffixes follow Blacklight's default schema: <code>_ssim</code> stored multi-valued string, <code>_tesim</code> stored tokenized text, <code>_dtsi</code> date, <code>_isi</code> integer.</p>
+      <div class="scroll"><table class="stack"><thead><tr><th>Solr field</th><th>Used as</th><th>Instagram</th><th>Facebook</th><th>Twitter/X</th><th>YouTube</th></tr></thead><tbody id="maprows"></tbody></table></div>
+    </div>
+    <div class="panel card">
+      <h3>CatalogController configuration</h3>
+      <p class="sub">The facets, sort options and search fields in this prototype, written as Blacklight config.</p>
+      <div class="copyrow"><span class="sub" style="margin:0">app/controllers/catalog_controller.rb (excerpt)</span><button class="btn ghost" id="copycfg">Copy</button></div>
+      <pre id="cfg">config.add_facet_field 'platform_ssim',   label: 'Platform'
+config.add_facet_field 'collection_ssim', label: 'Collection'
+config.add_facet_field 'account_ssim',    label: 'Account', limit: 8
+config.add_facet_field 'pub_year_isi',    label: 'Year posted',
+                       range: true   # blacklight_range_limit
+config.add_facet_field 'media_type_ssim', label: 'Media type'
+config.add_facet_field 'hashtag_ssim',    label: 'Hashtag', limit: 10
+config.add_facet_field 'access_ssim',     label: 'Access'
+config.add_facet_field 'rights_ssim',     label: 'Rights'
+
+config.add_index_field 'account_ssim',    label: 'Account'
+config.add_index_field 'posted_dtsi',     label: 'Posted'
+config.add_index_field 'collection_ssim', label: 'Collection'
+
+config.add_show_field 'text_tesim',        label: 'Post text'
+config.add_show_field 'call_number_ssi',   label: 'Call number'
+config.add_show_field 'capture_method_ssi',label: 'Capture method'
+config.add_show_field 'source_format_ssi', label: 'Source format'
+config.add_show_field 'fixity_ssi',        label: 'SHA-256'
+
+config.add_search_field 'all_fields',  label: 'All fields'
+config.add_search_field 'text',        label: 'Post text'   do |f| f.solr_parameters = { qf: 'text_tesim' } end
+config.add_search_field 'account',     label: 'Account'     do |f| f.solr_parameters = { qf: 'account_tesim' } end
+config.add_search_field 'hashtag',     label: 'Hashtag'     do |f| f.solr_parameters = { qf: 'hashtag_tesim' } end
+
+config.add_sort_field 'score desc, posted_dtsi desc', label: 'Relevance'
+config.add_sort_field 'posted_dtsi desc',             label: 'Date (newest)'
+config.add_sort_field 'posted_dtsi asc',              label: 'Date (oldest)'
+config.add_sort_field 'engagement_isi desc',          label: 'Engagement at capture'</pre>
+    </div>
+    <div class="panel card">
+      <h3>Ingest path for mixed sources</h3>
+      <p class="sub">Each source gets a small adapter that emits the same normalized JSON; one Traject or Ruby indexer then writes to Solr.</p>
+      <div id="pipe"></div>
+    </div>
+  </div>
+</section>
+</main>
+
+<script>
+{
+const P={ig:{n:'Instagram',c:'var(--ig)',bg:'linear-gradient(135deg,#833ab4,#c13584 55%,#f77737)'},fb:{n:'Facebook',c:'var(--fb)',bg:'linear-gradient(135deg,#0d3d91,#1877f2)'},tw:{n:'Twitter/X',c:'var(--tw)',bg:'linear-gradient(135deg,#0b4f7a,#1d9bf0)'},yt:{n:'YouTube',c:'var(--yt)',bg:'linear-gradient(135deg,#7a0b0b,#e62117)'}};
+const C={
+ ua45:{t:'Riverbend University Official Social Media Accounts',no:'UA-045',acc:'2023-011',rights:'In Copyright – Educational Use Permitted'},
+ ms312:{t:'Riverbend Student Activism Collection',no:'MS-312',acc:'2021-007',rights:'Copyright Undetermined'},
+ ua98:{t:'COVID-19 Campus Response Documentation Project',no:'UA-098',acc:'2022-003',rights:'In Copyright – Educational Use Permitted'},
+ ua71:{t:'Riverbend Athletics Department Records',no:'UA-071',acc:'2024-019',rights:'In Copyright – Educational Use Permitted'}};
+const A=[
+ ['ig','@riverbenduniv','Riverbend University','ua45'],['ig','@rbu_athletics','RBU Hounds Athletics','ua71'],['ig','@rbu_sunrise','Sunrise Riverbend','ms312'],
+ ['fb','Riverbend University','Riverbend University','ua45'],['fb','Riverbend Student Union','Riverbend Student Union','ms312'],['fb','RBU Health Services','RBU Health Services','ua98'],
+ ['tw','@RiverbendU','Riverbend University','ua45'],['tw','@RBUHoundsFB','RBU Hounds Football','ua71'],['tw','@rbu_covidinfo','RBU COVID-19 Info','ua98'],['tw','@rbu_sunrise','Sunrise Riverbend','ms312'],
+ ['yt','Riverbend University','Riverbend University','ua45'],['yt','RBU Hounds Athletics','RBU Hounds Athletics','ua71'],['yt','RBU Student Union','RBU Student Union','ms312']];
+const METHOD={ig:['Instagram "Download your information" export (JSON)','Account owner transfer'],fb:['Facebook "Download your information" export (JSON)','Account owner transfer'],tw:['X account archive (tweets.js)','Account owner transfer'],yt:['yt-dlp: info.json + MP4 + comments','Archivist capture']};
+// [account idx, date, media, text, likes, comments, shares, flag] flag: w=web capture (WACZ), r=reading room only
+const R=[
+ [0,'2014-09-02','Image','First day of fall classes! Welcome to the Class of 2018. #rbuwelcome #riverbend',412,18,0],
+ [6,'2014-10-17','Text','Homecoming parade starts at 4pm on Mill Street. Road closures posted at the link. #homecoming #riverbend',88,9,41],
+ [3,'2015-04-21','Image','The new Lindqvist Library reading room opens to students today. Come see the river view from the third floor. #rbulibrary',1203,96,214],
+ [10,'2015-05-16','Video','Commencement 2015 full ceremony, featuring remarks from the Class of 2015 valedictorian. #commencement #rbu2015',0,42,0],
+ [7,'2015-11-07','Text','FINAL: Hounds 31, Lakeshore 24. Bowl eligible for the first time since 2009! #rbuhounds #gohounds',640,121,388],
+ [1,'2016-02-11','Image','Signing Day class photo. 24 new Hounds join the pack. @RBUHoundsFB #rbuhounds #signingday',2210,87,0],
+ [4,'2016-03-30','Text','Open forum on tuition increases tonight at 7 in the Union ballroom. Bring your questions for the Board. #rbutuition',156,203,77,'r'],
+ [11,'2016-09-24','Video','Highlights: Hounds rally from 17 down to beat Carver State. #rbuhounds #gohounds',0,64,0],
+ [0,'2017-04-08','Carousel','Spring on the quad. Ten photos from this week by student photographer @mira.lens #riverbend #springsemester',3015,58,0],
+ [6,'2017-08-21','Image','Eclipse viewing on the stadium field starts at 12:30. Free glasses while they last. #rbueclipse #riverbend',502,33,290],
+ [12,'2017-10-05','Video','Student Union town hall on campus housing costs, recorded live. #rbuhousing',0,118,0],
+ [4,'2018-01-22','Image','Thank you to the 300+ students who signed the dining workers petition. Delivering it to the Provost tomorrow. #fairwagesrbu',411,187,140,'r'],
+ [9,'2018-09-28','Text','We are asking @RiverbendU to commit to fossil fuel divestment by 2025. Join us Friday at the clock tower. #divestrbu #climatejustice',233,47,190],
+ [3,'2018-12-14','Video','Winter commencement livestream begins at 10am. #commencement #riverbend',870,201,95],
+ [2,'2019-03-15','Image','Over 600 students walked out for the Global Climate Strike today. Our future is not negotiable. #climatestrike #divestrbu #fridaysforfuture',4120,312,0],
+ [9,'2019-03-15','Text','Live from the clock tower: crowd is still growing, now filling the whole quad. #climatestrike #divestrbu',901,88,620,'w'],
+ [6,'2019-03-15','Text','Classes are in session today. Students taking part in the climate walkout should work with instructors on missed work. #riverbend',122,540,61],
+ [12,'2019-03-18','Video','Climate Strike 2019: speeches from the clock tower rally (full recording). #climatestrike #divestrbu',0,96,0],
+ [4,'2019-04-02','Text','Student Senate passed Resolution 19-14 supporting divestment, 22 to 3. #divestrbu',530,74,201],
+ [2,'2019-09-20','Carousel','Climate Strike round two. Bigger, louder, and joined by faculty this time. #climatestrike #divestrbu',5230,401,0,'w'],
+ [0,'2019-09-24','Image','Riverbend joins the regional campus climate compact, committing to net-zero operations by 2040. #sustainability #riverbend',1980,402,0],
+ [1,'2019-11-30','Image','Rivalry week. Who are you wearing tomorrow? #rbuhounds #beatcarver',3402,211,0],
+ [8,'2020-03-11','Text','All classes move online starting March 23. Residence halls remain open for students who cannot return home. #rburesponse #covid19',1402,880,2210],
+ [5,'2020-03-12','Text','If you have fever, cough or shortness of breath, call Health Services before coming in: 555-0142. #covid19 #rbuhealth',611,92,1430],
+ [6,'2020-03-20','Text','A message from the President to the Riverbend community on the coming weeks. #rburesponse',890,612,740],
+ [10,'2020-04-02','Video','Teaching from the kitchen table: how faculty moved 3,200 courses online in ten days. #rburesponse #remotelearning',0,77,0],
+ [4,'2020-04-10','Text','The Student Union emergency fund has given out $48,000 in grants. Applications reopen Monday. #rbumutualaid',780,155,512,'r'],
+ [2,'2020-04-22','Image','Earth Day from 200 bedrooms. Digital climate strike, same demands. #climatestrike #earthday #divestrbu',2105,133,0],
+ [8,'2020-08-03','Text','Fall plan: hybrid classes, masks required indoors, weekly saliva testing for residents. Full plan at the link. #rburesponse #covid19',960,1402,1188],
+ [5,'2020-09-14','Image','Testing tent hours this week: Mon to Fri, 8am to 4pm, Lot C. No appointment needed. #rbuhealth #covid19',204,31,388],
+ [0,'2020-12-12','Carousel','A commencement unlike any other. Congratulations, graduates, wherever you are watching from. #commencement #rbu2020',4402,380,0],
+ [10,'2020-12-12','Video','Virtual Commencement 2020: the complete ceremony. #commencement #rbu2020',0,512,0],
+ [7,'2021-01-28','Text','The 2021 spring season will be played without spectators. Every game streams free on the Hounds channel. #rbuhounds',402,210,180],
+ [5,'2021-02-09','Text','Vaccine clinic for eligible staff opens Feb 15 in the Field House. Sign up through the employee portal. #rbuhealth #vaccine',530,140,602],
+ [9,'2021-02-24','Text','The Board voted to divest from fossil fuels by 2027. Six years of organizing. Thank you to everyone who showed up. #divestrbu #climatejustice',3120,402,2780],
+ [3,'2021-02-24','Text','Board of Trustees announces fossil fuel divestment plan and new sustainability fund. #sustainability #riverbend',1340,820,410],
+ [8,'2021-08-16','Text','Fall 2021 update: masks indoors, full in-person classes, vaccination required for residents. #rburesponse #covid19',720,940,602],
+ [11,'2021-09-11','Video','Fans are back! Highlights and crowd from the home opener. #rbuhounds #gohounds',0,201,0],
+ [1,'2022-03-19','Reel','Sweet 16 bound. Watch the buzzer beater that started it all. #rbuhounds #marchmadness',18402,1204,0],
+ [7,'2022-03-19','Video','THE SHOT. #rbuhounds #marchmadness',8840,1311,6202],
+ [12,'2022-10-12','Video','Debate night: Student Senate candidates on housing, transit and mental health. #rbuvotes',0,41,0],
+ [4,'2022-11-03','Image','Polling place for on-campus students: Union room 210, 7am to 8pm. Bring your student ID. #rbuvotes',344,28,209],
+ [0,'2023-04-20','Reel','Earth Week: a look at the new solar array on the Engineering roof. #sustainability #earthday',6120,188,0],
+ [6,'2023-05-13','Image','Congratulations to the 2,914 graduates of the Class of 2023! #commencement #rbu2023',2240,310,600],
+ [2,'2023-09-15','Image','Five years since our first strike. Divestment won, now we want a just transition plan. #climatestrike #climatejustice',1890,97,0],
+ [11,'2023-11-25','Video','Rivalry game full replay: Hounds vs. Carver State. #rbuhounds #beatcarver',0,320,0],
+ [3,'2024-01-17','Image','Snow day! Campus is closed; essential staff report as scheduled. Stay warm, Hounds. #snowday #riverbend',3102,402,880],
+ [10,'2024-04-08','Video','Watch the total solar eclipse from the Riverbend observatory, livestream recording. #rbueclipse',0,233,0],
+ [1,'2024-05-04','Carousel','Senior Day. Thank you to our 31 graduating athletes. #rbuhounds #seniorday',7230,302,0],
+ [0,'2024-05-11','Reel','Caps in the air. Class of 2024, you did it. #commencement #rbu2024',11020,640,0]];
+const COMS=['This is so cool, proud to be a Hound!','Will this be recorded for people who can\'t attend?','Thank you for posting this.','Where can we find more information?','Finally!!','Does this apply to graduate students too?','Huge thanks to everyone who organized.'];
+const hash=s=>{let h=[0x811c9dc5,0x01000193,7,99];let o='';for(let k=0;k<8;k++){let x=h[0]^k*2654435761;for(const ch of s)x=Math.imul(x^ch.charCodeAt(0),16777619);o+=(x>>>0).toString(16).padStart(8,'0')}return o};
+const DOCS=R.map((r,i)=>{const a=A[r[0]],pf=a[0],col=C[a[3]],id=pf+'-'+String(i+1).padStart(4,'0'),d=r[1];
+ const tags=[...new Set((r[3].match(/#\w+/g)||[]).map(t=>t.toLowerCase()))],ments=[...new Set(r[3].match(/(?<![\w.])@[\w.]+/g)||[])];
+ const acc=r[7]==='r'?'Reading room only':a[3]==='ms312'?'Open, commenter names redacted':'Open';
+ const web=r[7]==='w';const ms=METHOD[pf];
+ const cap=web?d:{ua45:'2023-06-30',ms312:'2021-05-12',ua98:'2022-01-20',ua71:'2024-08-02'}[a[3]];
+ const series={ig:'Series 1: Instagram',fb:'Series 2: Facebook',tw:'Series 3: Twitter/X',yt:'Series 4: YouTube'}[pf];
+ const path={ig:'instagram/content/posts_1.json',fb:'facebook/posts/your_posts_1.json',tw:'twitter/data/tweets.js',yt:'youtube/'+id+'.info.json'}[pf];
+ return {id,pf,acct:a[1],name:a[2],coll:a[3],date:d,year:+d.slice(0,4),media:r[2],text:r[4]===0&&pf==='yt'?r[3]:r[3],likes:r[4],coms:r[5],shares:r[6],views:pf==='yt'?(r[5]*137+2100):0,
+  tags,ments,access:acc,rights:col.rights,series,
+  method:web?'Browsertrix crawl of public page (WACZ)':ms[0],how:web?'Archivist web capture, same day':ms[1],captured:cap,
+  file:web?'wacz/'+a[3]+'-'+d+'.wacz':'accession '+col.acc+' / '+path,
+  sha:hash(id+d+r[3]),url:{ig:'instagram.com/p/',fb:'facebook.com/',tw:'x.com/i/status/',yt:'youtube.com/watch?v='}[pf]+hash(id).slice(0,11)}});
+const BYID=Object.fromEntries(DOCS.map(d=>[d.id,d]));
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtD=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString('en-US',{year:'numeric',month:'short',day:'numeric'})};
+const n=x=>x.toLocaleString('en-US');
+const ICON={Image:'<path d="M4 5h16v14H4z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="10" r="2" fill="currentColor"/><path d="M5 18l5-5 3 3 3-4 3 6" fill="none" stroke="currentColor" stroke-width="2"/>',Carousel:'<path d="M7 4h13v13H7z M4 7v13h13" fill="none" stroke="currentColor" stroke-width="2"/>',Video:'<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 8l6 4-6 4z" fill="currentColor"/>',Reel:'<rect x="5" y="3" width="14" height="18" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 9l5 3-5 3z" fill="currentColor"/>',Text:'<path d="M5 6h14M5 11h14M5 16h9" stroke="currentColor" stroke-width="2" fill="none"/>'};
+const icon=m=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+ICON[m]+'</svg>';
+const FACETS=[['pf','Platform',d=>[d.pf],v=>P[v].n],['coll','Collection',d=>[d.coll],v=>C[v].t],['acct','Account',d=>[P[d.pf].n+': '+d.acct]],['media','Media type',d=>[d.media]],['tags','Hashtag',d=>d.tags],['access','Access',d=>[d.access]],['rights','Rights',d=>[d.rights]]];
+const S={q:'',field:'all',f:{},y:null,sort:'rel',per:10,page:1,more:{}};
+const $=id=>document.getElementById(id);
+
+const score=(d,terms)=>{if(!terms.length)return 1;const hay={text:d.text.toLowerCase(),account:(d.acct+' '+d.name).toLowerCase(),tag:d.tags.join(' '),coll:(C[d.coll].t+' '+C[d.coll].no).toLowerCase()};
+ const flds=S.field==='all'?['text','account','tag','coll']:[S.field];let s=0;
+ for(const t of terms){let hit=0;for(const f of flds){const h=hay[f];if(h.includes(t))hit+=f==='text'?2:f==='tag'?3:1}if(!hit)return 0;s+=hit}return s};
+function filtered(skip){const terms=S.q.toLowerCase().split(/\s+/).filter(Boolean);
+ return DOCS.map(d=>({d,s:score(d,terms)})).filter(({d,s})=>{if(!s)return false;
+  for(const[k,,get] of FACETS){if(k===skip)continue;const sel=S.f[k];if(sel&&sel.length&&!sel.some(v=>get(d).includes(v)))return false}
+  if(skip!=='y'&&S.y&&(d.year<S.y[0]||d.year>S.y[1]))return false;return true})}
+function results(){const r=filtered();const so={rel:(a,b)=>b.s-a.s||b.d.date.localeCompare(a.d.date),new:(a,b)=>b.d.date.localeCompare(a.d.date),old:(a,b)=>a.d.date.localeCompare(b.d.date),eng:(a,b)=>eg(b.d)-eg(a.d)}[S.sort];return r.sort(so).map(x=>x.d)}
+const eg=d=>d.likes+d.coms+d.shares+d.views;
+
+function renderFacets(){let h='';
+ for(const[k,label,get,lab] of FACETS){const cnt={};for(const{d} of filtered(k))for(const v of get(d))cnt[v]=(cnt[v]||0)+1;
+  const sel=S.f[k]||[];let items=Object.entries(cnt).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]));
+  for(const v of sel)if(!cnt[v])items.push([v,0]);
+  const lim=k==='tags'?10:k==='acct'?8:99,all=S.more[k];const show=all?items:items.slice(0,lim);
+  h+=`<details class="facet" ${sel.length||['pf','coll','tags'].includes(k)?'open':''}><summary>${label}</summary><ul>`+show.map(([v,c])=>`<li><button class="${sel.includes(v)?'on':''}" data-fk="${k}" data-fv="${esc(v)}" aria-pressed="${sel.includes(v)}"><span>${k==='pf'?`<i class="dot" style="background:${P[v].c}"></i>`:''}${esc(lab?lab(v):v)}</span><span class="n">${c}</span></button></li>`).join('')+'</ul>'+(items.length>lim?`<button class="more" data-more="${k}" style="margin:0 16px 12px">${all?'Show fewer':'Show all '+items.length}</button>`:'')+'</details>';
+  if(k==='coll'){const yc={};for(const{d} of filtered('y'))yc[d.year]=(yc[d.year]||0)+1;const ys=[];for(let y=2014;y<=2024;y++)ys.push(y);const mx=Math.max(1,...Object.values(yc));
+   h+=`<details class="facet" open><summary>Year posted</summary><div class="hist" role="group" aria-label="Posts per year">${ys.map(y=>`<button style="height:${Math.max(3,(yc[y]||0)/mx*100)}%" class="${S.y&&y>=S.y[0]&&y<=S.y[1]?'on':''}" data-yr="${y}" title="${y}: ${yc[y]||0} posts" aria-label="${y}, ${yc[y]||0} posts"></button>`).join('')}</div><div class="hlab"><span>2014</span><span>2024</span></div><form class="range" id="yform"><label hidden for="y1">From</label><input id="y1" inputmode="numeric" value="${S.y?S.y[0]:2014}"><span>to</span><label hidden for="y2">To</label><input id="y2" inputmode="numeric" value="${S.y?S.y[1]:2024}"><button>Limit</button></form></details>`}}
+ $('facets').innerHTML=h}
+
+function hl(t){const terms=S.q.toLowerCase().split(/\s+/).filter(x=>x.length>1);let s=esc(t);for(const w of terms){const re=new RegExp('('+esc(w).replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')','gi');s=s.replace(re,'<mark>$1</mark>')}return s}
+const accCls=a=>a==='Open'?'open':a.startsWith('Reading')?'rr':'red';
+const thumb=(d,cls='thumb')=>`<div class="${cls}" style="background:${P[d.pf].bg}">${icon(d.media)}${cls==='thumb'?`<span class="pl">${P[d.pf].n}</span>`:''}</div>`;
+
+function renderResults(){const r=results(),tot=r.length,pages=Math.max(1,Math.ceil(tot/S.per));if(S.page>pages)S.page=pages;const sl=r.slice((S.page-1)*S.per,S.page*S.per);
+ $('count').textContent=tot?`${(S.page-1)*S.per+1}–${(S.page-1)*S.per+sl.length} of ${tot} posts`:'No posts found';
+ $('results').innerHTML=sl.length?sl.map(d=>`<article class="doc">${thumb(d)}<div><h3><a href="#item-${d.id}">${esc(d.text.replace(/\s*#\w+/g,'').slice(0,90))}${d.text.replace(/\s*#\w+/g,'').length>90?'…':''}</a></h3>
+  <div class="meta"><span><i class="dot" style="background:${P[d.pf].c}"></i>${esc(d.acct)}</span><span>${fmtD(d.date)}</span><span>${esc(d.media)}</span><span>${esc(C[d.coll].no)} · ${esc(C[d.coll].t)}</span></div>
+  <p class="snip">${hl(d.text)}</p><div class="tags">${d.tags.map(t=>`<button class="tag" data-tag="${esc(t)}">${esc(t)}</button>`).join('')}<span class="acc ${accCls(d.access)}">${esc(d.access)}</span></div></div></article>`).join(''):'<div class="empty">No posts match. Try removing a filter or a search term.</div>';
+ let pg='';if(pages>1){pg+=`<button data-pg="${S.page-1}" ${S.page<2?'disabled':''} aria-label="Previous page">‹</button>`;for(let i=1;i<=pages;i++)pg+=`<button data-pg="${i}" ${i===S.page?'aria-current="page"':''}>${i}</button>`;pg+=`<button data-pg="${S.page+1}" ${S.page>=pages?'disabled':''} aria-label="Next page">›</button>`}$('pager').innerHTML=pg;
+ let c='';if(S.q)c+=`<span class="chip"><b>${esc($('field').selectedOptions[0].text)}:</b> ${esc(S.q)}<button data-rmq aria-label="Remove search">×</button></span>`;
+ for(const[k,label,,lab] of FACETS)for(const v of S.f[k]||[])c+=`<span class="chip"><b>${label}:</b> ${esc(lab?lab(v):v)}<button data-rk="${k}" data-rv="${esc(v)}" aria-label="Remove ${esc(label)} filter">×</button></span>`;
+ if(S.y)c+=`<span class="chip"><b>Year:</b> ${S.y[0]}–${S.y[1]}<button data-ry aria-label="Remove year filter">×</button></span>`;
+ if(c)c+='<button class="startover" id="startover">Start over</button>';$('cons').innerHTML=c;
+ $('plats').innerHTML=Object.entries(P).map(([k,p])=>`<button data-plat="${k}" aria-pressed="${(S.f.pf||[]).includes(k)}"><i class="dot" style="background:${p.c}"></i>${p.n} <span style="opacity:.7">${DOCS.filter(d=>d.pf===k).length}</span></button>`).join('')}
+function render(){renderFacets();renderResults();if(view==='analytics')renderAnalytics()}
+
+function toggle(k,v){const a=S.f[k]||(S.f[k]=[]);const i=a.indexOf(v);i<0?a.push(v):a.splice(i,1);S.page=1;render()}
+
+function renderItem(d){const col=C[d.coll],init=d.name.split(' ').map(w=>w[0]).slice(0,2).join('');
+ const sim=DOCS.filter(x=>x.id!==d.id&&x.tags.some(t=>d.tags.includes(t))).slice(0,5);
+ const cms=d.coms?COMS.slice(d.id.length%3,d.id.length%3+3):[];const red=d.access!=='Open';
+ const cite=`${d.name} (${d.acct}). "${d.text.slice(0,80)}${d.text.length>80?'…':''}" ${P[d.pf].n}, ${fmtD(d.date)}. ${col.t}, ${col.no}, ${d.series}. Riverbend University Archives. Captured ${fmtD(d.captured)}.`;
+ $('v-item').innerHTML=`<button class="back" id="back">‹ Back to results</button>
+ <div class="show"><div class="panel post"><div class="phead"><div class="av" style="background:${P[d.pf].bg}">${esc(init)}</div><div><strong>${esc(d.name)}</strong><span>${esc(d.acct)} · ${P[d.pf].n} · ${fmtD(d.date)}</span></div></div>
+ ${d.media!=='Text'?`<div class="media" style="background:${P[d.pf].bg}">${icon(d.media)}<span class="cap">${esc(d.media)} preserved in package${d.pf==='yt'?' · MP4, '+(3+d.id.length%9)+':'+String(d.likes%60||12).padStart(2,'0'):''}</span></div>`:''}
+ <p class="ptext">${esc(d.text)}</p>
+ <div class="eng">${d.pf==='yt'?`<span><b>${n(d.views)}</b> views</span>`:`<span><b>${n(d.likes)}</b> ${d.pf==='fb'?'reactions':'likes'}</span>`}<span><b>${n(d.coms)}</b> ${d.pf==='tw'?'replies':'comments'}</span>${d.shares?`<span><b>${n(d.shares)}</b> ${d.pf==='tw'?'reposts':'shares'}</span>`:''}<span>Counts as of capture</span></div>
+ ${cms.length?`<div class="comments"><h3>Comments (${cms.length} of ${n(d.coms)} shown)</h3>${cms.map((c,i)=>`<div class="cm"><i>${red?'[Commenter name redacted]':'@user_'+hash(d.id+i).slice(0,6)}</i>${esc(c)}</div>`).join('')}</div>`:''}
+ <div class="like"><h3>More like this</h3>${sim.length?sim.map(x=>`<a href="#item-${x.id}">${esc(x.text.replace(/\s*#\w+/g,'').slice(0,70))}… <span style="color:var(--mute)">(${P[x.pf].n}, ${x.year})</span></a>`).join(''):'<span class="sub">No related posts.</span>'}</div></div>
+ <div class="panel ctx"><h2>Archival context</h2>
+ ${d.access!=='Open'?`<div class="notice"><b>${esc(d.access)}.</b> ${d.access.startsWith('Reading')?'Full post, media and comments are available on the reading room workstation. Contact archives@riverbend.example to arrange a visit.':'Names of third-party commenters are redacted in public view per the collection\'s privacy agreement.'}</div>`:''}
+ <dl class="kv"><dt>Collection</dt><dd><a href="#search" data-gocoll="${d.coll}">${esc(col.t)}</a></dd><dt>Call number</dt><dd>${esc(col.no)}</dd><dt>Series</dt><dd>${esc(d.series)}</dd><dt>Accession</dt><dd>${esc(col.acc)}</dd><dt>Finding aid</dt><dd>${esc(col.no)} in ArchivesSpace (sample link)</dd>
+ <dt>Original URL</dt><dd><code>${esc(d.url)}</code></dd><dt>Capture method</dt><dd>${esc(d.method)}</dd><dt>Acquired by</dt><dd>${esc(d.how)}</dd><dt>Captured</dt><dd>${fmtD(d.captured)}</dd><dt>Package path</dt><dd><code>${esc(d.file)}</code></dd><dt>SHA-256</dt><dd><code>${d.sha}</code></dd>
+ <dt>Rights</dt><dd>${esc(d.rights)}</dd><dt>Access</dt><dd><span class="acc ${accCls(d.access)}">${esc(d.access)}</span></dd><dt>Record ID</dt><dd><code>${d.id}</code></dd></dl>
+ <h3 style="font-size:16px;margin-bottom:8px">Cite this post</h3><div class="cite" id="cite">${esc(cite)}</div><button class="btn" id="copycite">Copy citation</button> <span id="copied" class="sub" aria-live="polite"></span></div></div>`;
+ $('back').onclick=()=>{location.hash='search'};$('copycite').onclick=async()=>{try{await navigator.clipboard.writeText(cite);$('copied').textContent='Copied'}catch(e){$('copied').textContent='Select the text above to copy'}}}
+
+function renderAnalytics(){const r=results();const by={};for(const d of r){(by[d.year]||(by[d.year]={}))[d.pf]=(by[d.year]?.[d.pf]||0)+1}
+ const ys=[];for(let y=2014;y<=2024;y++)ys.push(y);const mx=Math.max(1,...ys.map(y=>Object.values(by[y]||{}).reduce((a,b)=>a+b,0)));
+ const count=(get)=>{const c={};for(const d of r)for(const v of get(d))c[v]=(c[v]||0)+1;return Object.entries(c).sort((a,b)=>b[1]-a[1])};
+ const tg=count(d=>d.tags).slice(0,12),mn=count(d=>d.ments).slice(0,8),ac=count(d=>[d.pf+'|'+d.acct]);
+ const peak=ys.reduce((a,y)=>{const t=Object.values(by[y]||{}).reduce((s,v)=>s+v,0);return t>a[1]?[y,t]:a},[0,0]);
+ const filt=Object.values(S.f).some(a=>a.length)||S.q||S.y;
+ const bars=(arr,key)=>{const m=Math.max(1,...arr.map(x=>x[1]));return arr.map(([v,c],i)=>`<div class="hb"><button data-${key}="${esc(v)}" title="${esc(v)}">${esc(v)}</button><i class="${i===0?'a':''}" style="width:${c/m*100}%"></i><em>${c}</em></div>`).join('')||'<p class="sub">None in these results.</p>'};
+ $('v-analytics').innerHTML=`<div class="ahead"><div><h2>${r.length?`${tg[0]?esc(tg[0][0])+' leads hashtags; activity peaked in '+peak[0]:'Activity over time'}`:'No posts in the current results'}</h2><p>${filt?'Analytics for your current search and filters.':'Analytics for all '+DOCS.length+' posts.'} Click any bar to filter the search.</p></div>${filt?'<button class="btn ghost" id="aclear">Clear filters</button>':''}</div>
+ <div class="kpis"><div class="panel kpi"><b>${r.length}</b><span>posts</span></div><div class="panel kpi"><b>${new Set(r.map(d=>d.pf+d.acct)).size}</b><span>accounts</span></div><div class="panel kpi"><b>${new Set(r.map(d=>d.coll)).size}</b><span>collections</span></div><div class="panel kpi"><b>${n(r.reduce((s,d)=>s+d.coms,0))}</b><span>comments and replies captured</span></div></div>
+ <div class="agrid"><div class="panel card"><h3>Posts per year, by platform</h3><p class="sub">Click a year to limit results to it.</p>
+ <div class="stk">${ys.map(y=>`<button class="col" data-ay="${y}" aria-label="${y}: ${Object.values(by[y]||{}).reduce((a,b)=>a+b,0)} posts" title="${y}">${Object.keys(P).map(p=>(by[y]?.[p])?`<span style="height:${by[y][p]/mx*100}%;background:${P[p].c}"></span>`:'').join('')}</button>`).join('')}</div>
+ <div class="xl">${ys.map(y=>`<span>${String(y).slice(2)}</span>`).join('')}</div>
+ <div class="legend">${Object.entries(P).map(([k,p])=>`<span><i class="dot" style="background:${p.c}"></i>${p.n}</span>`).join('')}</div></div>
+ <div class="panel card"><h3>Top hashtags</h3><p class="sub">Share of posts using each tag.</p>${bars(tg,'atag')}</div>
+ <div class="panel card"><h3>Accounts</h3><p class="sub">Posts and engagement at capture.</p><div class="scroll"><table class="stack"><thead><tr><th>Account</th><th>Platform</th><th class="num">Posts</th><th class="num">Engagement</th></tr></thead><tbody>${ac.map(([k,c])=>{const[p,a]=k.split('|');return `<tr><td>${esc(a)}</td><td><i class="dot" style="background:${P[p].c}"></i>${P[p].n}</td><td class="num">${c}</td><td class="num">${n(r.filter(d=>d.pf===p&&d.acct===a).reduce((s,d)=>s+eg(d),0))}</td></tr>`}).join('')}</tbody></table></div></div>
+ <div class="panel card"><h3>Mentions</h3><p class="sub">Accounts tagged in post text.</p>${bars(mn,'amen')}</div></div>`;
+ const ac2=$('aclear');if(ac2)ac2.onclick=()=>{S.f={};S.q='';S.y=null;$('q').value='';render()}}
+
+let view='search';
+function route(){const h=location.hash.slice(1)||'search';let v=h;
+ if(h.startsWith('item-')&&BYID[h.slice(5)]){v='item';renderItem(BYID[h.slice(5)]);scrollTo(0,0)}else if(!['search','analytics','about'].includes(h))v='search';
+ view=v;document.body.classList.toggle('compact',v==='item');for(const s of ['search','item','analytics','about'])$('v-'+s).hidden=s!==v;
+ document.querySelectorAll('nav a').forEach(a=>{if(a.dataset.v===(v==='item'?'search':v))a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+ if(v==='analytics')renderAnalytics()}
+
+document.addEventListener('click',e=>{const t=e.target.closest('button,a');if(!t)return;const ds=t.dataset;
+ if(ds.fk){toggle(ds.fk,ds.fv)}else if(ds.more){S.more[ds.more]=!S.more[ds.more];renderFacets()}
+ else if(ds.yr){const y=+ds.yr;S.y=S.y&&S.y[0]===y&&S.y[1]===y?null:[y,y];S.page=1;render()}
+ else if(ds.tag){e.preventDefault();S.f.tags=[ds.tag];S.page=1;render()}
+ else if(ds.plat){toggle('pf',ds.plat);if(view!=='search'&&view!=='analytics')location.hash='search'}
+ else if('rmq' in ds){S.q='';$('q').value='';render()}else if(ds.rk){toggle(ds.rk,ds.rv)}else if('ry' in ds){S.y=null;render()}
+ else if(t.id==='startover'){S.f={};S.q='';S.y=null;$('q').value='';S.page=1;render()}
+ else if(ds.pg){S.page=+ds.pg;renderResults();$('count').scrollIntoView({block:'start'})}
+ else if(ds.ay){S.y=[+ds.ay,+ds.ay];S.page=1;render();location.hash='search'}
+ else if(ds.atag){S.f.tags=[ds.atag];S.page=1;render();location.hash='search'}
+ else if(ds.amen){S.q=ds.amen;S.field='text';$('q').value=ds.amen;$('field').value='text';S.page=1;render();location.hash='search'}
+ else if(ds.gocoll){S.f={coll:[ds.gocoll]};S.page=1;render()}});
+document.addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='sform'){S.q=$('q').value.trim();S.field=$('field').value;S.page=1;render();if(view!=='search'&&view!=='analytics')location.hash='search'}
+ else if(e.target.id==='yform'){let a=parseInt($('y1').value),b=parseInt($('y2').value);if(isNaN(a))a=2014;if(isNaN(b))b=2024;if(a>b)[a,b]=[b,a];S.y=[a,b];S.page=1;render()}});
+$('sort').onchange=e=>{S.sort=e.target.value;S.page=1;renderResults()};$('per').onchange=e=>{S.per=+e.target.value;S.page=1;renderResults()};
+
+const MAP=[['id','Unique key','media id','post id','tweet id_str','video id'],['platform_ssim','Facet','"Instagram"','"Facebook"','"Twitter/X"','"YouTube"'],['account_ssim','Facet, search','owner username','page / profile name','screen_name','channel'],['text_tesim','Full-text search','caption','post / data.post','full_text','title + description'],['posted_dtsi / pub_year_isi','Sort, range facet','creation_timestamp','timestamp','created_at','upload_date'],['media_type_ssim','Facet','media[] type','attachments','extended_entities','"Video"'],['hashtag_ssim','Facet, search','parsed from caption','parsed from post','entities.hashtags','tags[] + parsed'],['mention_ssim','Analytics','parsed @','tags[]','entities.user_mentions','parsed @'],['engagement_isi','Sort','likes (if present)','reactions','favorite + retweet count','view_count'],['collection_ssim / call_number_ssi','Facet, show','from accession','from accession','from accession','from accession'],['access_ssim / rights_ssim','Facet, access control','from collection policy','from collection policy','from collection policy','from collection policy'],['capture_method_ssi / fixity_ssi','Show (provenance)','export + SHA-256','export + SHA-256','export + SHA-256','yt-dlp + SHA-256']];
+$('maprows').innerHTML=MAP.map(r=>'<tr>'+r.map((c,i)=>`<td>${i===0?'<code>'+esc(c)+'</code>':esc(c)}</td>`).join('')+'</tr>').join('');
+const PIPE=[['Sources','Platform exports (JSON/JS), yt-dlp output, WACZ web captures'],['Adapters','One per platform: parse export, extract hashtags and mentions, link media files'],['Normalize','Common JSON record per post, plus collection and accession data from ArchivesSpace'],['Index','Traject or a Ruby indexer writes to Solr, one document per post'],['Discover','Blacklight with range limit, item view, and replay links to ReplayWeb.page for WACZ']];
+$('pipe').innerHTML=PIPE.map((p,i)=>`<div class="hb" style="grid-template-columns:minmax(0,7em) minmax(0,1fr)"><strong style="font-size:15px">${i+1}. ${p[0]}</strong><span style="font-size:15px">${p[1]}</span></div>`).join('');
+$('copycfg').onclick=async e=>{try{await navigator.clipboard.writeText($('cfg').textContent);e.target.textContent='Copied'}catch(x){e.target.textContent='Select text to copy'}};
+
+render();route();addEventListener('hashchange',route);
+}
+</script>
+</body>
+</html>
